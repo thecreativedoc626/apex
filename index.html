@@ -716,10 +716,17 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
 /* ---------- sound engine ---------- */
 let ac=null,master=null,rev=null,muted=LS.get('vitals.mute',false),beatOn=LS.get('vitals.beat',false),vol=LS.get('apex.vol',.8);
 const custom={};
-function A(){try{if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=vol;master.connect(ac.destination);
+const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';let unlocked=false,htmlA=null;
+function unlock(){if(unlocked)return;try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+  try{htmlA=new Audio(SILENT);htmlA.setAttribute('playsinline','');htmlA.play().catch(()=>{})}catch(e){}
+  const a=A();if(!a)return;try{const b=a.createBuffer(1,1,22050),src=a.createBufferSource();src.buffer=b;src.connect(a.destination);src.start(0)}catch(e){}
+  if(a.state==='running')unlocked=true;else a.resume().then(()=>{unlocked=a.state==='running'}).catch(()=>{})}
+['pointerdown','touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,unlock,{capture:true,passive:true}));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ac&&ac.state!=='running'){unlocked=false;ac.resume().catch(()=>{})}});
+function A(){try{if(!ac){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=vol;master.connect(ac.destination);
   const len=Math.floor(ac.sampleRate*1.2),ir=ac.createBuffer(2,len,ac.sampleRate);for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3.2)}
   const cv=ac.createConvolver();cv.buffer=ir;const wg=ac.createGain();wg.gain.value=.16;cv.connect(wg).connect(master);rev=cv}
-  if(ac.state==='suspended')ac.resume();return ac}catch(e){return null}}
+  if(ac.state!=='running')ac.resume().catch(()=>{});return ac}catch(e){return null}}
 function env(g,t,a,h,r,v){g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+a);g.gain.setValueAtTime(v,t+a+h);g.gain.exponentialRampToValueAtTime(.0001,t+a+h+r)}
 function osc(f,t,a,h,r,v,o={}){const x=ac.createOscillator(),g=ac.createGain();x.type=o.type||'sine';x.frequency.setValueAtTime(f,t);if(o.f2)x.frequency.exponentialRampToValueAtTime(o.f2,t+(o.ft||a+h+r));
   env(g,t,a,h,r,v);x.connect(g);let n=g;if(o.lp){const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=o.lp;g.connect(lp);n=lp}n.connect(master);if(o.rev!==false)n.connect(rev);x.start(t);x.stop(t+a+h+r+.05);return x}
